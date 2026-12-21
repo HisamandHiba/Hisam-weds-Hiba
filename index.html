@@ -613,16 +613,58 @@ body.sheet #fx{z-index:62}
   document.getElementById("scrim").addEventListener("click", closeSheet);
   addEventListener("keydown", e => { if (e.key === "Escape") closeSheet(); });
   form.querySelectorAll(".chip").forEach(c => c.addEventListener("click", () => { wishBox.value = c.dataset.w; wishBox.focus(); }));
+  /* Personal thank-you + save to Google Sheet */
+  const WISH_URL = "https://script.google.com/macros/s/AKfycbwzqV8X6lj-bOKuADw6CjD33j9TKKkSJfOK8c-yg2-HROU_IBGz1ZsEiNk9CgJHb9Uf/exec";
+  const firstName = n => {
+    const w = n.replace(/\s+/g, " ").trim().split(" ");
+    const t = /^(dr|mr|mrs|ms|miss|prof|adv|er|haji|hajji|sheikh|shaikh|aunty|auntie|uncle|ikka|ikkaka|itha|ithatha|umma|ummachi|uppa|uppappa|bhai|kaka|mama|mami|chechi|chettan)\.?$/i;
+    return t.test(w[0]) && w[1] ? w[0].replace(/\.$/, "") + " " + w[1] : w[0];
+  };
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const makeReply = (who, wish) => {
+    const n = firstName(who), s = wish.toLowerCase();
+    const has = r => r.test(s) || r.test(wish);
+    if (has(/بارك|barak|baarak|ameen|aameen|amin\b|allah|dua|insha|in sha|masha|jannah|rahmah|rahma|mawaddah|sakinah|bless|prayer/))
+      return pick([
+        "Jazakallah khair, " + n + "! Ameen to your beautiful dua. May Allah bless you and your family too.",
+        "Ameen, ya Rabb! Thank you, " + n + ", for keeping us in your duas. They mean more to us than you know.",
+        "Jazakallahu khairan, " + n + ". Your kind dua touched our hearts. May Allah reward you abundantly."
+      ]);
+    if (has(/mabrook|mabruk|mubarak|congrat|congo|cngrts/))
+      return pick([
+        "Thank you so much, " + n + "! Your wishes made our day. We can't wait to celebrate with you on 3 January.",
+        "Khair Mubarak, " + n + "! Thank you for celebrating with us. See you at Taj Auditorium, In sha Allah."
+      ]);
+    if (has(/love|happy|joy|beautiful|lovely|cute|perfect|forever|together|❤|♥|🤍|💕|😍|🥰/))
+      return pick([
+        "Aww, thank you " + n + "! Your sweet words filled our hearts with joy. See you at the Nikah, In sha Allah.",
+        "That made us smile, " + n + "! Thank you for the love. It means the world to us both."
+      ]);
+    if (has(/see you|coming|will be there|attend|join/))
+      return "We're so glad you'll be with us, " + n + "! See you on Sunday, 3 January at 11 AM, In sha Allah.";
+    return pick([
+      "Thank you for your lovely wish, " + n + ". Your duas mean the world to us.",
+      "Thank you, " + n + "! Your wish means so much to us. Please keep us in your duas."
+    ]);
+  };
+  const saveWish = (name, wish, reply) => {
+    if (!/^https:\/\/script\.google\.com\//.test(WISH_URL)) return;
+    try {
+      fetch(WISH_URL, { method: "POST", mode: "no-cors", body: new URLSearchParams({ name, wish, reply }) }).catch(() => {});
+    } catch (e) {}
+  };
   form.addEventListener("submit", e => {
     e.preventDefault();
     const wish = wishBox.value.trim();
     if (!wish) { wishBox.focus(); wishBox.placeholder = "Write a little wish first…"; return; }
     if (!nameBox.value.trim()) { nameBox.focus(); nameBox.classList.add("err"); nameBox.placeholder = "Please add your name"; return; }
     const who = nameBox.value.trim();
+    const reply = makeReply(who, wish);
+    saveWish(who, wish, reply);
     form.classList.add("seal");
     setTimeout(() => {
       form.style.display = "none"; thanks.style.display = "block";
-      document.getElementById("tMsg").textContent = "Thank you for your lovely wish, " + who.split(" ")[0] + ". Your duas mean the world to us.";
+      document.getElementById("tMsg").textContent = reply;
       const q = document.getElementById("tQuote"); q.textContent = wish;
       const c = document.createElement("cite"); c.textContent = "— " + who; q.appendChild(c);
       burst(W / 2, H * .45, 150);

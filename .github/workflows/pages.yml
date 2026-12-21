@@ -1,0 +1,36 @@
+name: Deploy site
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip site
+        run: |
+          mkdir -p _x _site
+          for z in *.zip; do [ -f "$z" ] && unzip -o -q "$z" -d _x; done
+          cp -r . _x/_repo 2>/dev/null || true
+          f=$(find _x -name index.html -not -path '*/__MACOSX/*' -not -path '*/_repo/.git/*' | awk '{print length($0) "\t" $0}' | sort -n | head -1 | cut -f2-)
+          echo "Using: $f"
+          cp -r "$(dirname "$f")"/. _site/
+          rm -rf _site/_x _site/_repo _site/.git _site/.github _site/*.zip
+          touch _site/.nojekyll
+          ls -la _site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

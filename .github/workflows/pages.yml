@@ -4,7 +4,7 @@ on:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 concurrency:
@@ -18,15 +18,31 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Unzip site
+      - name: Import Hisam and Hiba invitation (first run only)
         run: |
-          mkdir -p _x _site
-          for z in *.zip; do [ -f "$z" ] && unzip -o -q "$z" -d _x; done
-          cp -r . _x/_repo 2>/dev/null || true
-          f=$(find _x -name index.html -not -path '*/__MACOSX/*' -not -path '*/_repo/.git/*' | awk '{print length($0) "\t" $0}' | sort -n | head -1 | cut -f2-)
-          echo "Using: $f"
-          cp -r "$(dirname "$f")"/. _site/
-          rm -rf _site/_x _site/_repo _site/.git _site/.github _site/*.zip
+          if [ ! -f index.html ]; then
+            B=https://jubin-ts.github.io/hisam-and-hiba-wedding-
+            curl -fsSL "$B/" -o index.html
+            curl -fsSL "$B/couple2.webp" -o couple2.webp
+            curl -fsSL "$B/music.mp3" -o music.mp3
+            sed -i 's#https://jubin-ts.github.io/hisam-and-hiba-wedding-/#https://hisamandhiba.github.io/Hisam-weds-Hiba/#g; s#og-image.jpg?v=2#og-image.jpg?v=3#g' index.html
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add index.html couple2.webp music.mp3
+            git commit -m "Import Hisam and Hiba invitation"
+            git push
+          fi
+      - name: Build site and link preview image
+        run: |
+          command -v convert || (sudo apt-get update && sudo apt-get install -y imagemagick)
+          mkdir -p _site
+          src=$(ls *.jpeg *.jpg 2>/dev/null | grep -v '^og-image' | head -1 || true)
+          rsync -a --exclude .git --exclude .github --exclude _site --exclude '*.zip' --exclude "${src:-none}" ./ _site/
+          if [ -n "$src" ]; then
+            w=$(identify -format %w "$src"); h=$(identify -format %h "$src")
+            off=$(( 1200 * h / w * 165 / 1000 ))
+            convert "$src" -resize 1200x -crop 1200x630+0+$off +repage -strip -quality 84 -interlace JPEG _site/og-image.jpg
+          fi
           touch _site/.nojekyll
           ls -la _site
       - uses: actions/upload-pages-artifact@v3
